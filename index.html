@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор с порядком действий</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+        }
+        .container {
+            margin-bottom: 20px;
+        }
+        input, button {
+            padding: 8px;
+            margin: 5px;
+            font-size: 16px;
+        }
+        .step {
+            background-color: #f5f5f5;
+            padding: 10px;
+            margin: 5px 0;
+            border-left: 3px solid #007bff;
+        }
+        .result {
+            font-weight: bold;
+            font-size: 18px;
+            color: #28a745;
+        }
+        .error {
+            color: #dc3545;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <h1>Калькулятор с порядком действий</h1>
+    
+    <div class="container">
+        <label for="expression">Введите математическое выражение:</label><br>
+        <input type="text" id="expression" placeholder="Например: 2 + 3 * (4 - 1)" style="width: 300px;">
+        <button onclick="calculate()">Решить</button>
+        <button onclick="clearAll()">Очистить</button>
+    </div>
+
+    <div id="steps"></div>
+    <div id="result"></div>
+
+    <script>
+        function calculate() {
+            const expression = document.getElementById('expression').value.trim();
+            const stepsDiv = document.getElementById('steps');
+            const resultDiv = document.getElementById('result');
+            
+            stepsDiv.innerHTML = '';
+            resultDiv.innerHTML = '';
+            
+            if (!expression) {
+                resultDiv.innerHTML = '<div class="error">Введите выражение</div>';
+                return;
+            }
+
+            try {
+                const steps = [];
+                const result = evaluateExpression(expression, steps);
+                
+                // Показываем шаги решения
+                steps.forEach((step, index) => {
+                    const stepDiv = document.createElement('div');
+                    stepDiv.className = 'step';
+                    stepDiv.innerHTML = `<strong>Шаг ${index + 1}:</strong> ${step.expression} = ${step.result}`;
+                    stepsDiv.appendChild(stepDiv);
+                });
+                
+                resultDiv.innerHTML = `<div class="result">Ответ: ${result}</div>`;
+                
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">Ошибка: ${error.message}</div>`;
+            }
+        }
+
+        function evaluateExpression(expr, steps) {
+            // Удаляем пробелы
+            expr = expr.replace(/\s+/g, '');
+            
+            // Функция для вычисления выражения в скобках
+            function evaluateSubExpression(subExpr) {
+                const subSteps = [];
+                const result = evaluateSimpleExpression(subExpr, subSteps);
+                steps.push(...subSteps);
+                return result;
+            }
+
+            // Обрабатываем скобки
+            while (expr.includes('(')) {
+                const start = expr.lastIndexOf('(');
+                const end = expr.indexOf(')', start);
+                
+                if (end === -1) {
+                    throw new Error('Непарные скобки');
+                }
+                
+                const innerExpr = expr.substring(start + 1, end);
+                const innerResult = evaluateSubExpression(innerExpr);
+                
+                steps.push({
+                    expression: `(${innerExpr})`,
+                    result: innerResult
+                });
+                
+                expr = expr.substring(0, start) + innerResult + expr.substring(end + 1);
+            }
+            
+            // Вычисляем оставшееся выражение без скобок
+            return evaluateSimpleExpression(expr, steps);
+        }
+
+        function evaluateSimpleExpression(expr, steps) {
+            let currentExpr = expr;
+            
+            // Обрабатываем умножение и деление
+            const multDivRegex = /(-?\d+\.?\d*)([\*\/])(-?\d+\.?\d*)/;
+            while (multDivRegex.test(currentExpr)) {
+                const match = currentExpr.match(multDivRegex);
+                const left = parseFloat(match[1]);
+                const operator = match[2];
+                const right = parseFloat(match[3]);
+                
+                let result;
+                if (operator === '*') {
+                    result = left * right;
+                } else {
+                    if (right === 0) {
+                        throw new Error('Деление на ноль');
+                    }
+                    result = left / right;
+                }
+                
+                steps.push({
+                    expression: `${left} ${operator} ${right}`,
+                    result: result
+                });
+                
+                currentExpr = currentExpr.replace(multDivRegex, result.toString());
+            }
+            
+            // Обрабатываем сложение и вычитание
+            const addSubRegex = /(-?\d+\.?\d*)([\+\-])(-?\d+\.?\d*)/;
+            while (addSubRegex.test(currentExpr)) {
+                const match = currentExpr.match(addSubRegex);
+                const left = parseFloat(match[1]);
+                const operator = match[2];
+                const right = parseFloat(match[3]);
+                
+                let result;
+                if (operator === '+') {
+                    result = left + right;
+                } else {
+                    result = left - right;
+                }
+                
+                steps.push({
+                    expression: `${left} ${operator} ${right}`,
+                    result: result
+                });
+                
+                currentExpr = currentExpr.replace(addSubRegex, result.toString());
+            }
+            
+            const finalResult = parseFloat(currentExpr);
+            if (isNaN(finalResult)) {
+                throw new Error('Некорректное выражение');
+            }
+            
+            return finalResult;
+        }
+
+        function clearAll() {
+            document.getElementById('expression').value = '';
+            document.getElementById('steps').innerHTML = '';
+            document.getElementById('result').innerHTML = '';
+        }
+
+        // Обработка нажатия Enter
+        document.getElementById('expression').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                calculate();
+            }
+        });
+    </script>
+</body>
+</html>
